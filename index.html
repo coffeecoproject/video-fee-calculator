@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频制作费计算器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a payment tool for business staff, calm and exact
+   IDEA a payment slip: the contract amount cut into what goes to the person and what goes to tax
+   PICTURE the payout figure large, over one long bar of the contract amount split into 到手 / 个税 / 增值税 / 附加
+   COLOUR white ground, ink #10131a, prussian #0b4f8a for money to the person, carmine #c1121f for tax
+   TYPE Literata for figures and title (Songti fallback for Chinese) + system sans for text
+   LAYOUT laptop: inputs left, slip right, worked sum and checklist below; phone: identity, amount, slip, other inputs */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e9ebef);--mute:light-dark(#5b616d,#9ca3af);--line:light-dark(#d8dbe1,#2b3039);--panel:light-dark(#f4f6f9,#161a21);--blue:light-dark(#0b4f8a,#6aa9e4);--onblue:light-dark(#ffffff,#0f1217);--band:light-dark(#0b4f8a,#0c2a47);--red:light-dark(#c1121f,#ff5c66);--red2:light-dark(#e2707a,#bb4750);--red3:light-dark(#f3bcc0,#7a3237);--disp:"Literata","Songti SC","Noto Serif SC","STSong",serif;--sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,44px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--band);color:#fff;padding-block:clamp(22px,3vw,34px)}
+h1{font:600 clamp(30px,4.2vw,44px)/1.08 var(--disp);letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;max-width:64ch;color:rgba(255,255,255,.84);font-size:15px}
+.first{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-areas:"who res" "amt res" "inv res" "more res";grid-template-rows:auto auto auto 1fr;column-gap:clamp(24px,4vw,56px)}
+#who{grid-area:who}
+#amtb{grid-area:amt}
+#inv{grid-area:inv}
+#more{grid-area:more}
+#res{grid-area:res;align-self:start}
+.blk{margin-bottom:26px}
+.h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:10px}
+.h b{font-size:16px;font-weight:600}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opt{position:relative;display:block}
+.opt input,.pill input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.opt span{display:block;min-height:44px;height:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--bg);transition:border-color .15s}
+.opt span b{display:block;font-size:15px;font-weight:600}
+.opt span i{display:block;font-style:normal;font-size:13px;color:var(--mute);line-height:1.35;margin-top:2px}
+.opt:hover span{border-color:var(--blue)}
+.opt input:checked+span{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 9%,var(--bg));box-shadow:inset 0 0 0 1px var(--blue)}
+.opt input:focus-visible+span,.pill input:focus-visible+span{outline:2px solid var(--blue);outline-offset:2px}
+.pill{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:3px;gap:2px;background:var(--bg)}
+.pill label{position:relative}
+.pill span{display:flex;align-items:center;min-height:38px;padding:0 12px;border-radius:6px;font-size:14px;cursor:pointer;white-space:nowrap}
+.pill input:checked+span{background:var(--blue);color:var(--onblue)}
+.money{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 14px}
+.money:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}
+.money em{font:500 24px var(--disp);font-style:normal;color:var(--mute);margin-right:6px}
+.money input{flex:1;width:100%;border:0;background:transparent;color:var(--ink);font:600 clamp(26px,3.4vw,34px)/1.2 var(--disp);font-variant-numeric:lining-nums;padding:10px 0;outline:none}
+.money.sm em{font-size:17px}
+.money.sm input{font:500 18px/1.3 var(--disp);font-variant-numeric:lining-nums}
+.money input::placeholder{color:var(--mute);font:15px var(--sans)}
+.money.bad{border-color:var(--red)}
+.err{color:var(--red);font-size:14px;margin:8px 0 0}
+.txtbtn{background:none;border:0;color:var(--blue);font:14px var(--sans);padding:0;cursor:pointer;min-height:44px}
+.slip{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2.6vw,28px)}
+.lab{display:block;font-size:14px;color:var(--mute)}
+.hero{font:600 clamp(40px,6vw,64px)/1.05 var(--disp);letter-spacing:-.02em;margin:4px 0 18px;white-space:nowrap;font-variant-numeric:lining-nums}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px 0;border-block:1px solid var(--line);margin-bottom:20px}
+.figs b{display:block;font:600 clamp(17px,2vw,22px)/1.25 var(--disp);white-space:nowrap;font-variant-numeric:lining-nums;margin-top:2px}
+.figs .key b,.figs .key .lab{color:var(--blue)}
+.bar{display:flex;height:44px;border-radius:6px;overflow:hidden;gap:2px;margin-top:8px}
+.bar i{display:block;flex:0 0 0;min-width:3px;transition:flex-grow .35s ease}
+.leg{list-style:none;margin:10px 0 0;padding:0}
+.leg li{display:grid;grid-template-columns:14px minmax(0,1fr) auto 4em;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.leg li:last-child{border-bottom:0}
+.sw{width:14px;height:14px;border-radius:3px}
+.leg small{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.leg .v{font-weight:600;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.leg .p{font-size:13px;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.callout{margin:14px 0 0;padding:12px 14px;border-radius:8px;background:color-mix(in srgb,var(--blue) 9%,var(--bg));font-size:15px}
+.big{font:600 34px/1.1 var(--disp);margin:0 0 10px}
+.actions{display:flex;flex-wrap:wrap;gap:10px 14px;margin-top:16px;align-items:center}
+.btn{min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--blue);color:var(--onblue);font:600 15px var(--sans);cursor:pointer}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#copied{font-size:14px;color:var(--mute)}
+#ct{width:100%;min-height:170px;margin-top:10px;font:14px/1.5 var(--sans);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+.detail{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,56px)}
+.dband{border-top:1px solid var(--line)}
+h2,#how summary{font:600 22px/1.2 var(--disp);margin:0 0 10px;letter-spacing:-.01em}
+#how summary{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:-9px;cursor:pointer;color:var(--blue);list-style:none}
+#how summary::-webkit-details-marker{display:none}
+#how summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-3px) rotate(45deg)}
+#how[open] summary::after{transform:translateY(2px) rotate(-135deg)}
+#how summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+h3{font-size:15px;margin:18px 0 6px}
+h2+h3{margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{padding-left:0}
+td.f{color:var(--mute);font-size:14px}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-right:0}
+tr.t td{font-weight:600}
+tr.t td.f{font-weight:400}
+tr.t+tr:not(.t) td,tr.s td{border-top:2px solid var(--ink)}
+ul.chk{list-style:none;padding:0;margin:0}
+ul.chk li{position:relative;padding:7px 0 7px 26px;border-bottom:1px solid var(--line)}
+ul.chk li::before{content:"";position:absolute;left:2px;top:13px;width:12px;height:12px;border:1.5px solid var(--blue);border-radius:3px}
+ul.note{padding-left:18px;margin:0}
+ul.note li{margin:6px 0}
+footer.band{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-block:20px 28px}
+footer p{margin:0;max-width:110ch}
+#mini{position:fixed;left:0;right:0;bottom:0;z-index:5;display:none;justify-content:space-between;gap:12px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:var(--band);color:#fff;font-size:14px}
+#mini b{font:600 17px var(--disp);font-variant-numeric:lining-nums}
+#mini.on{display:flex}
+@media(max-width:680px){
+.first{grid-template-columns:minmax(0,1fr);grid-template-areas:"who" "amt" "res" "inv" "more";grid-template-rows:none}
+#res{margin-bottom:26px}
+.detail{grid-template-columns:minmax(0,1fr)}
+.figs{gap:8px}
+body{padding-bottom:60px}
+}
+@media(max-width:600px){
+#sum tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;border-bottom:1px solid var(--line);padding:8px 0}
+#sum td{border:0;padding:0}
+#sum td.f{grid-row:2;grid-column:1/-1;font-size:13px}
+#sum td.n{grid-row:1;grid-column:2}
+tr.t+tr:not(.t) td{border-top:0}
+.leg li{grid-template-columns:14px minmax(0,1fr) auto}
+.leg .p{display:none}
+}
+@media(max-width:400px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs>div:first-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>视频制作费付款计算器</h1>
+<p>选对方身份、填金额，直接出打款金额和要收的材料。</p>
+</div></header>
+
+<main class="band"><div class="wrap first">
+<section id="who" class="blk">
+<div class="h"><b>对方是谁</b></div>
+<div class="opts" role="radiogroup" aria-label="对方是谁">
+<label class="opt"><input type="radio" name="who" value="person"><span><b>个人</b><i>只有身份证，个人卡收款</i></span></label>
+<label class="opt"><input type="radio" name="who" value="biz"><span><b>个体工商户</b><i>能拿出个体户营业执照</i></span></label>
+<label class="opt"><input type="radio" name="who" value="co"><span><b>公司</b><i>能拿出公司营业执照</i></span></label>
+<label class="opt"><input type="radio" name="who" value="emp"><span><b>本公司员工</b><i>或长期雇佣的人</i></span></label>
+</div>
+</section>
+
+<section id="amtb" class="blk">
+<div class="h"><b id="amtLab">合同金额（含税）</b>
+<div class="pill" role="radiogroup" aria-label="金额口径">
+<label><input type="radio" name="mode" value="gross"><span>按合同价</span></label>
+<label><input type="radio" name="mode" value="net"><span>按对方到手</span></label>
+</div></div>
+<div class="money" id="amtBox"><em>¥</em><input id="amt" inputmode="decimal" autocomplete="off" aria-label="金额"></div>
+<p class="err" id="err" hidden></p>
+<p class="hint" id="amtHint"></p>
+</section>
+
+<section id="res" aria-live="polite">
+<div class="slip">
+<div id="resMain">
+<span class="lab">公司实际打款</span>
+<div class="hero" id="fPay">—</div>
+<div class="figs">
+<div id="kG"><span class="lab" id="gLab">合同金额（含税）</span><b id="fG">—</b></div>
+<div><span class="lab">公司代扣</span><b id="fWh">—</b></div>
+<div><span class="lab">对方到手</span><b id="fNet">—</b></div>
+</div>
+<span class="lab">合同金额分到了哪里</span>
+<div class="bar" id="bar"></div>
+<ul class="leg" id="leg"></ul>
+<p class="callout" id="callout"></p>
+</div>
+<div id="resEmp" hidden>
+<p class="big">不适用</p>
+<p>员工或长期雇佣的人按工资发放，不走劳务报酬，请交给财务处理。</p>
+</div>
+<div class="actions"><button class="btn" id="copy" type="button">复制给财务</button><span id="copied" role="status"></span></div>
+<textarea id="ct" hidden readonly aria-label="要复制的内容"></textarea>
+</div>
+</section>
+
+<section id="inv" class="blk">
+<div class="h"><b>发票谁来办</b></div>
+<div class="opts" role="radiogroup" aria-label="发票谁来办">
+<label class="opt"><input type="radio" name="inv" value="A"><span><b>对方自己去代开（推荐）</b><i>公司只扣个税，发票一步到位</i></span></label>
+<label class="opt"><input type="radio" name="inv" value="B"><span><b>对方不开，公司代扣</b><i>公司多扣增值税和附加，事后再补票</i></span></label>
+</div>
+<div class="h" style="margin-top:20px"><b>这个项目本月已经付过</b></div>
+<div class="money sm"><em>¥</em><input id="prior" inputmode="decimal" autocomplete="off" placeholder="没有就空着" aria-label="这个项目本月已经付过"></div>
+<p class="hint">分次付款时填之前已付的合同价合计，个税会合并计算。</p>
+</section>
+
+<section id="more" class="blk">
+<button class="txtbtn" id="reset" type="button">恢复示例</button>
+</section>
+</div></main>
+
+<section class="band dband" id="dband"><div class="wrap detail">
+<div>
+<h2>要收的材料</h2><ul class="chk" id="mats"></ul>
+<div id="notesW"><h3>注意</h3><ul class="note" id="notes"></ul></div>
+</div>
+<details id="how"><summary>看计算过程</summary><table id="sum"><tbody></tbody></table></details>
+</div></section>
+
+<footer class="band"><div class="wrap"><p>口径已经财务确认：增值税 1%，起征点按不含税 1,000 元；附加税费按市区减半、分项计算；个税按劳务报酬预扣，同一项目同月合并。付款前测算，申报以电子税务局为准。</p></div></footer>
+
+<div id="mini" aria-hidden="true"><span>公司打款 <b id="mPay"></b></span><span>对方到手 <b id="mNet"></b></span></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='vfee-calc-v1';
+const DEF={who:'person',mode:'gross',amt:'6000',inv:'A',prior:''};
+const OK={who:['person','biz','co','emp'],mode:['gross','net'],inv:['A','B']};
+const WHO={person:'个人（只有身份证）',biz:'个体工商户',co:'公司',emp:'本公司员工'};
+const SUR=[['城建税',35],['教育费附加',15],['地方教育附加',10]];
+let st={...DEF};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object')for(const k in DEF)if(typeof s[k]==='string'&&(!OK[k]||OK[k].includes(s[k])))st[k]=s[k];}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+
+const rnd=(a,b)=>Math.floor((2*a+b)/(2*b));
+const exVat=g=>rnd(g*100,101);
+const yuan=c=>{const s=Math.abs(c);return (c<0?'−':'')+Math.floor(s/100).toLocaleString('en-US')+'.'+String(s%100).padStart(2,'0')};
+const money=c=>'¥'+yuan(c);
+const pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'';
+function parse(v){const t=String(v).replace(/[,，\s¥￥元]/g,'');if(t==='')return 0;if(!/^\d{1,9}(\.\d{0,2})?$/.test(t))return NaN;const [i,d='']=t.split('.');return Number(i)*100+Number((d+'00').slice(0,2));}
+function vatOn(g){const n=exVat(g),hit=n>=100000;if(!hit)return{hit,n,vat:0,parts:[0,0,0],sur:0};const vat=rnd(n,100),parts=SUR.map(s=>rnd(vat*s[1],1000));return{hit,n,vat,parts,sur:parts[0]+parts[1]+parts[2]};}
+function iitOf(n){const tx=n<=400000?Math.max(n-80000,0):rnd(n*80,100);const b=tx<=2000000?[20,0]:tx<=5000000?[30,200000]:[40,700000];return{n,tx,rate:b[0],quick:b[1],tax:Math.max(rnd(tx*b[0],100)-b[1],0)};}
+function person(g,prior){const v=vatOn(g),pn=prior?exVat(prior):0,all=iitOf(pn+v.n),bef=iitOf(pn),iit=all.tax-bef.tax,tax=v.vat+v.sur;return{g,v,pn,all,bef,iit,tax,net:g-iit-tax};}
+const B=(()=>{let lo=0,hi=200000;while(lo<hi){const m=(lo+hi)>>1;if(vatOn(m).hit)hi=m;else lo=m+1;}return lo;})();
+function solve(t,f,B){
+  const s=f(B-1)>=t?[0,B-1]:[B,Math.max(B,t*2+100000)];
+  let lo=s[0],hi=s[1];
+  while(lo<hi){const m=Math.floor((lo+hi)/2);if(f(m)>=t)hi=m;else lo=m+1;}
+  let best=lo;
+  for(let g=Math.max(s[0],lo-200);g<=lo;g++)if(f(g)>=t){best=g;break;}
+  for(let g=best;g<=Math.min(s[1],best+20);g++)if(f(g)===t)return g;
+  return best;
+}
+function compute(){
+  const amt=parse(st.amt),prior=parse(st.prior);
+  const r={who:st.who,mode:st.mode,inv:st.inv,amt,err:''};
+  if(st.who==='emp')return r;
+  if(isNaN(amt))r.err='金额格式不对：只填数字，最多两位小数。';
+  else if(!amt)r.err='先填金额。';
+  else if(st.who==='person'&&isNaN(prior))r.err='“本月已经付过”格式不对：只填数字。';
+  if(r.err)return r;
+  if(st.who!=='person'){r.g=amt;r.pay=amt;r.wh=0;return r;}
+  let g=amt;
+  if(st.mode==='net')g=solve(amt,x=>person(x,prior).net,B);
+  Object.assign(r,person(g,prior));
+  r.prior=prior;
+  r.wh=r.iit+(st.inv==='B'&&r.v.hit?r.tax:0);
+  r.pay=g-r.wh;
+  r.alt=g-r.iit-(st.inv==='A'?r.tax:0);
+  return r;
+}
+function lists(r){
+  const M=[],N=[];
+  if(r.who==='person'){
+    M.push('收款人身份证正反面','合同或委托单：写“视频制作服务”，金额写含税价','验收单或交付物清单');
+    if(!r.v.hit)M.push('收款凭证：姓名、身份证号、项目、金额、日期');
+    else if(r.inv==='A')M.push('对方代开的普通发票，备注栏有“个人所得税由支付方依法扣缴”');
+    else M.push('付款后，对方在个税 APP 确认代开的普通发票');
+    M.push('银行转账回单，收款人与合同一致');
+    if(r.mode==='net')N.push('合同写含税价 '+money(r.g)+'，不要写“到手价”。');
+    if(r.v.hit)N.push('合同加一句：代扣的税款视为已支付的合同价款。');
+    else N.push('没到起征点也要申报，由财务办理，业务收齐身份证信息即可。');
+    if(r.v.hit&&r.inv==='B')N.push('发票没补到之前，这笔成本入不了账，记得催对方确认。');
+    N.push('同一天给同一个人的多笔要合并算，不要拆单。');
+  }else if(r.who==='biz'){
+    M.push('个体户营业执照复印件','合同以个体户名义签','验收单或交付物清单','发票（金额再小也要）','转账到执照主体的账户');
+    N.push('拿不出执照、只肯用个人卡收款的，按“个人”算。');
+  }else if(r.who==='co'){
+    M.push('公司营业执照复印件','合同','验收单或交付物清单','发票','对公转账回单');
+  }
+  return{M,N};
+}
+function rows(r){
+  const R=[],add=(a,b,c,t)=>R.push('<tr'+(t?' class="t"':'')+'><td>'+a+'</td><td class="f">'+b+'</td><td class="n">'+c+'</td></tr>');
+  if(r.who==='person'){
+    const by=r.inv==='B'?'公司代扣':'对方开票时自缴';
+    add('合同金额（含税）',r.mode==='net'?'按对方到手 '+yuan(r.amt)+' 倒推':'合同价',yuan(r.g));
+    add('不含税金额',yuan(r.g)+' ÷ 1.01',yuan(r.v.n));
+    if(r.v.hit){add('增值税',yuan(r.v.n)+' × 1%，'+by,yuan(r.v.vat));SUR.forEach((s,i)=>add(s[0],yuan(r.v.vat)+' × '+s[1]/10+'%（已减半），'+by,yuan(r.v.parts[i])));}
+    else add('增值税及附加','不含税没到 1,000 元起征点，免','0.00');
+    if(r.pn)add('本月同项目合计（不含税）','之前 '+yuan(r.pn)+' + 本次 '+yuan(r.v.n),yuan(r.all.n));
+    add('减除费用',r.all.n<=400000?'不含税收入不超过 4,000，减 800':'不含税收入超过 4,000，减 20%',yuan(r.all.n-r.all.tx));
+    add('应纳税所得额','',yuan(r.all.tx));
+    add(r.pn?'本月应预扣个税':'预扣个税',yuan(r.all.tx)+' × '+r.all.rate+'%'+(r.all.quick?' − '+yuan(r.all.quick):''),yuan(r.all.tax));
+    if(r.pn){add('减：之前已预扣','按之前的付款单独计算',yuan(r.bef.tax));add('本次预扣个税','',yuan(r.iit));}
+    add('公司代扣合计',r.inv==='B'&&r.v.hit?'个税 + 增值税 + 附加':'只扣个税',yuan(r.wh),1);
+    add('公司实际打款',yuan(r.g)+' − '+yuan(r.wh),yuan(r.pay),1);
+    add('对方到手',r.inv==='A'&&r.v.hit?'打款再减开票时自缴的 '+yuan(r.tax):'就是公司打款',yuan(r.net),1);
+  }else{
+    add('合同金额','对方开票金额',yuan(r.g));
+    add('公司代扣','对方自行开票、自行申报','0.00');
+    add('公司实际打款','全额',yuan(r.g),1);
+  }
+  return R.join('');
+}
+function copyText(r){
+  const L=['【视频制作费付款测算】','收款方：'+WHO[r.who]];
+  if(r.who==='emp'){L.push('不适用：按工资薪金发放，请财务处理');return L.join('\n');}
+  if(r.who==='person'){
+    L[1]+='；'+(r.v.hit?(r.inv==='A'?'对方去代开发票':'对方不开票，公司代扣'):'未达起征点，不用发票');
+    if(r.mode==='net')L.push('对方要求到手：'+money(r.amt));
+    if(r.pn)L.push('本项目本月之前已付：'+money(r.prior));
+    L.push('合同金额（含税）：'+money(r.g));
+    const p=['个税 '+yuan(r.iit)];
+    if(r.inv==='B'&&r.v.hit)p.push('增值税 '+yuan(r.v.vat),'附加 '+yuan(r.v.sur));
+    L.push('公司代扣：'+money(r.wh)+'（'+p.join(' + ')+'）','公司实际打款：'+money(r.pay));
+    if(r.inv==='A'&&r.v.hit)L.push('对方开票时自缴：增值税 '+yuan(r.v.vat)+' + 附加 '+yuan(r.v.sur));
+    L.push('对方到手：'+money(r.net));
+  }else L.push('合同金额：'+money(r.g),'公司代扣：无（对方自行开票纳税）','公司实际打款：'+money(r.g));
+  L.push('需收材料：'+lists(r).M.join('；'));
+  return L.join('\n');
+}
+const seg=(v,c,t)=>v>0?'<i style="flex-grow:'+v+';background:'+c+'" title="'+t+'"></i>':'';
+const li=(c,t,sub,v,tot)=>'<li><span class="sw" style="background:'+c+'"></span><span>'+t+(sub?'<small>'+sub+'</small>':'')+'</span><span class="v">'+money(v)+'</span><span class="p">'+pct(v,tot)+'</span></li>';
+let cur=null,resVis=true;
+const mq=matchMedia('(max-width:680px)');
+function mini(){$('mini').classList.toggle('on',mq.matches&&!resVis&&!!cur&&cur.who!=='emp');}
+function render(){
+  save();
+  const r=compute(),P=st.who==='person',emp=st.who==='emp';
+  cur=r.err?null:r;
+  $('inv').hidden=!P;
+  $('amtb').hidden=emp;
+  $('amtLab').textContent=st.mode==='net'?'对方要求到手':'合同金额（含税）';
+  const sample=P&&st.mode==='gross'&&st.amt==='6000'&&st.inv==='A'&&!st.prior;
+  $('amtHint').textContent=sample?'示例：付给个人 6,000 元，对方去代开。改成你的数即可。':st.mode==='net'?(P?'自动倒推合同价。':'对方自己交税，合同价就是这个数。'):'';
+  $('amtHint').hidden=!$('amtHint').textContent;
+  $('err').hidden=!r.err;$('err').textContent=r.err;$('amtBox').classList.toggle('bad',!!r.err);
+  $('resEmp').hidden=!emp;$('resMain').hidden=emp;$('dband').hidden=emp;
+  $('copy').disabled=!cur;
+  $('kG').classList.toggle('key',st.mode==='net'&&P);
+  $('gLab').textContent=st.mode==='net'&&P?'合同写这个数（含税）':'合同金额（含税）';
+  if(!cur||emp){
+    for(const id of ['fPay','fG','fWh','fNet'])$(id).textContent='—';
+    $('bar').innerHTML='';$('leg').innerHTML='';$('callout').hidden=true;
+    $('sum').tBodies[0].innerHTML='<tr><td>先填好金额。</td></tr>';
+    $('mats').innerHTML='<li>—</li>';$('notesW').hidden=true;
+    mini();return;
+  }
+  $('fPay').textContent=money(r.pay);$('fG').textContent=money(r.g);$('fWh').textContent=money(r.wh);
+  $('fNet').textContent=P?money(r.net):'自行纳税';
+  let bar,leg,call;
+  if(P){
+    const by=r.inv==='B'?'公司代扣':'对方开票时自缴';
+    bar=seg(r.net,'var(--blue)','对方到手')+seg(r.iit,'var(--red)','个税')+seg(r.v.vat,'var(--red2)','增值税')+seg(r.v.sur,'var(--red3)','附加税费');
+    leg=li('var(--blue)','对方到手','',r.net,r.g)+li('var(--red)','个税','公司代扣',r.iit,r.g)+(r.v.hit?li('var(--red2)','增值税',by,r.v.vat,r.g)+li('var(--red3)','附加税费',by,r.v.sur,r.g):li('var(--red2)','增值税及附加','没到起征点，免',0,r.g));
+    call=(st.mode==='net'?'合同写 <b>'+money(r.g)+'</b>（含税）。':'')+(r.v.hit?(r.inv==='A'?'改成公司代扣：打款 '+money(r.alt)+'，对方到手不变。':'改成对方去代开：打款 '+money(r.alt)+'，对方到手不变。'):'含税 1,009.99 元及以下，没到起征点：不扣增值税，不用发票，收款凭证就能入账。');
+  }else{
+    bar=seg(r.g,'var(--blue)','全额付给对方');
+    leg=li('var(--blue)','全额付给对方','对方自行开票、自行纳税',r.g,r.g);
+    call=r.who==='biz'?'对方自己开票、自己报税，公司全额付款。':'对方开票，公司全额付款，不扣税。';
+  }
+  $('bar').innerHTML=bar;$('leg').innerHTML=leg;$('callout').innerHTML=call;$('callout').hidden=false;
+  $('sum').tBodies[0].innerHTML=rows(r);
+  const x=lists(r);
+  $('mats').innerHTML=x.M.map(s=>'<li>'+s+'</li>').join('');
+  $('notesW').hidden=!x.N.length;$('notes').innerHTML=x.N.map(s=>'<li>'+s+'</li>').join('');
+  $('mPay').textContent=money(r.pay);$('mNet').textContent=P?money(r.net):'自行纳税';
+  mini();
+}
+function sync(){
+  for(const n of ['who','mode','inv'])for(const i of document.querySelectorAll('input[name='+n+']'))i.checked=i.value===st[n];
+  $('amt').value=st.amt;$('prior').value=st.prior;
+}
+const onEdit=e=>{const t=e.target;if(t.type==='radio'&&t.name in st)st[t.name]=t.value;else if(t.id in st)st[t.id]=t.value;else return;$('copied').textContent='';$('ct').hidden=true;render();};
+document.addEventListener('input',onEdit);
+document.addEventListener('change',onEdit);
+$('reset').addEventListener('click',()=>{st={...DEF};sync();render();});
+$('copy').addEventListener('click',async()=>{
+  if(!cur)return;const t=copyText(cur);
+  try{await navigator.clipboard.writeText(t);$('copied').textContent='已复制，可以直接粘贴到聊天里';$('ct').hidden=true;}
+  catch(e){const ta=$('ct');ta.value=t;ta.hidden=false;ta.focus();ta.select();$('copied').textContent='浏览器没让自动复制，请手动复制下面的文字';}
+});
+const io=new IntersectionObserver(es=>{for(const e of es)resVis=e.isIntersecting;mini();});
+io.observe($('res'));
+mq.addEventListener('change',mini);
+sync();render();
+}
+</script>
+</body>
+</html>
